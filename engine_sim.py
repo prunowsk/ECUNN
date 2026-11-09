@@ -4,7 +4,7 @@ import pandas as pd
 
 #gonna build an engine simulator to give us our training data
 class L15A1_sim:
-    def __init__(self):
+    def __init__(self, custom_fuel_table_path=None):
         #specs of engine and their meanings will be here
         self.displacement = 1497.0 * 1e-6 #displacement in cubic meters
         self.cylinders = 4 #number of cylinders in the engine
@@ -31,12 +31,19 @@ class L15A1_sim:
                 #since engines can never be perfectly efficient and to avoid bugs, set lower and upper bounds at 45% and 92% ve
                 self.base_ve_table[i,j] = np.clip(rpm_factor*map_factor,0.45,0.92)
 
-                #estimate the amount of air in the engine at the given rpm and pressure
-                estimated_air = (101325/(self.air_constant*303.15))*(self.displacement/2)*self.base_ve_table[i,j]
-                #mass of fuel is based on the estimated mass of air
-                target_fuel = estimated_air/self.stoich_afr
-                #hold the arbitrary fuel int into the table
-                self.fuel_table[i,j] = int(target_fuel/self.hondata_fuel_scalar)
+        if custom_fuel_table_path is not None:
+            print(f"Loading custom Hondata map from: {custom_fuel_table_path}")
+            #Assumes CSV matches the exact (len(rpm), len(map)) grid shape
+            custom_matrix = pd.read_csv(custom_fuel_table_path).values
+        else:
+            for i, rpm in enumerate(self.rpm_axis):
+                for j,mbar in enumerate(self.map_axis):
+                    #estimate the amount of air in the engine at the given rpm and pressure
+                    estimated_air = (101325/(self.air_constant*303.15))*(self.displacement/2)*self.base_ve_table[i,j]
+                    #mass of fuel is based on the estimated mass of air
+                    target_fuel = estimated_air/self.stoich_afr
+                    #hold the arbitrary fuel int into the table
+                    self.fuel_table[i,j] = int(target_fuel/self.hondata_fuel_scalar)
 
     def bilinear_interpolate_grid(self, axis_x, axis_y, grid_matrix, x_val, y_val):
         """Standard spatial blending function reusable for any 2D matrix surface."""
