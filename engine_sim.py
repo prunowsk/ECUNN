@@ -13,7 +13,8 @@ class L15A1_sim:
 
         #Axis for our tables
         #OEM redline is set to a maximum of 6500 rpm, however this will be a race engine and we will be revving to 7k
-        self.rpm_axis = np.array([400,600,800,1000,1200,1400,1500,1700,2000,2300,2500,2700,3000,3300,3500,4000,4500,4800,5000,5500,6000,6300,6500,7000])
+        #I needed to change the rpm range of the table to match with the real hondata values we could use
+        self.rpm_axis = np.array([1200,1400,1500,1700,2000,2300,2500,2700,3000,3300,3500,4000,4500,4800,5000,5500,6000,6300,6500,7000])
         #using mbar as the base to make the math a little easier
         self.map_axis = np.array([120,205,290,403,573,742,855,912,968,1000])
 
@@ -128,7 +129,7 @@ class L15A1_sim:
     def generate_dataset(self,sample=1000):
         data_rows = []
         for i in range(sample):
-            rpm = np.random.uniform(800,7000)
+            rpm = np.random.uniform(1200,7000)
             map_mbar = np.random.uniform(120,1000)
             #adding these to simulate varied target afrs and different ambient temperatures
             target_afr = np.random.uniform(12.5,14.7)
