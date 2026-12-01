@@ -35,7 +35,9 @@ class L15A1_sim:
         if custom_fuel_table_path is not None:
             print(f"Loading custom Hondata map from: {custom_fuel_table_path}")
             #Assumes CSV matches the exact (len(rpm), len(map)) grid shape
-            custom_matrix = pd.read_csv(custom_fuel_table_path).values
+            custom_matrix = pd.read_csv(custom_fuel_table_path, header=None).values
+            if custom_matrix.shape == self.fuel_table.shape:
+                self.fuel_table = custom_matrix.astype(np.float32)
         else:
             for i, rpm in enumerate(self.rpm_axis):
                 for j,mbar in enumerate(self.map_axis):
@@ -126,28 +128,30 @@ class L15A1_sim:
             "Knock_Count": knock_count
         }
 
-    def generate_dataset(self,sample=1000):
+    def generate_dataset(self, sample=1000):
         data_rows = []
-        for i in range(sample):
-            rpm = np.random.uniform(1200,7000)
-            map_mbar = np.random.uniform(120,1000)
-            #adding these to simulate varied target afrs and different ambient temperatures
-            target_afr = np.random.uniform(12.5,14.7)
-            iat_c = np.random.uniform(15.0,35.0)
-            #find our baseline map
-            baseline_fuel = self.bilinear_interpolate_grid(self.rpm_axis,self.map_axis,self.fuel_table,rpm,map_mbar)
+        while len(data_rows) < sample:
+            rpm = np.random.uniform(self.rpm_axis[0], self.rpm_axis[-1])
+            map_mbar = np.random.uniform(250, 1000)
+            target_afr = np.random.uniform(12.2, 14.7)
+            iat_c = np.random.uniform(15.0, 50.0)
 
-            #creat a random variance in the test data to train the model
-            tested_fuel = baseline_fuel + np.random.uniform(-400,400)
+            baseline_fuel = self.bilinear_interpolate_grid(
+                self.rpm_axis, self.map_axis, self.fuel_table, rpm, map_mbar
+            )
+            tested_fuel = np.clip(baseline_fuel * np.random.uniform(0.85, 1.15), 200.0, 8000.0)
 
-            mbt_guess = self.calculate_mbt_ignition(rpm,map_mbar)
-            tested_ignition = np.random.uniform(mbt_guess-10.0,mbt_guess+12.0)
+            mbt_guess = self.calculate_mbt_ignition(rpm, map_mbar)
+            tested_ignition = np.random.uniform(mbt_guess - 10.0, mbt_guess + 12.0)
 
-            step_result = self.simulate_step(rpm,map_mbar,tested_fuel,tested_ignition,target_afr,iat_c)
-            data_rows.append(step_result)
+            step_result = self.simulate_step(
+                rpm, map_mbar, tested_fuel, tested_ignition, target_afr, iat_c
+            )
+            if 9.5 <= step_result["Simulated_AFR"] <= 20.0:
+                data_rows.append(step_result)
 
         return pd.DataFrame(data_rows)
-
+    
 sim = L15A1_sim()
 df = sim.generate_dataset(sample=100)
 print(df.to_string(index=False))
